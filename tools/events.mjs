@@ -1,7 +1,7 @@
 // Makes the event list the app reads. `npm run events` = hand-checked events only. `npm run events -- --brisbane` also reads Brisbane City Council's open data (CC BY 4.0, refreshed daily).
 // Nothing else is collected by machine: the museums' and city guides' terms don't clearly allow it. See SOURCES.md.
 import { readFileSync as read, writeFileSync as write, existsSync, mkdirSync } from 'node:fs';
-import { giveArt } from '../data/art.mjs'; import { gone, known, eventMarks } from './pages.mjs'; import { why } from '../data/fresh.mjs'; import { ABOUT, SHOWN } from '../data/dry.mjs';
+import { giveArt } from '../data/art.mjs'; import { gone, known, eventMarks } from './pages.mjs'; import { why } from '../data/fresh.mjs'; import { unrated } from '../data/rated.mjs'; import { ABOUT, SHOWN } from '../data/dry.mjs';
 const args = process.argv.slice(2), opt = n => (args.find(a => a.startsWith(`--${n}=`)) || '').slice(n.length + 3);
 export const CITIES = ['Sydney', 'Melbourne', 'Brisbane', 'Adelaide', 'Perth', 'Canberra', 'Hobart', 'Auckland', 'Wellington', 'Christchurch', 'Queenstown', 'Dunedin'];
 export const PICS = ['calendar', 'cloud', 'dino', 'frame', 'moon', 'picnic', 'star', 'tent', 'ticket', 'tulip'];
@@ -14,7 +14,7 @@ export function problems(e) {
   say(e.id && e.t && e.t.length <= 26, 'short name missing or over 26 letters'); say(e.full && e.full.length <= 140, 'full name'); say(CITIES.includes(e.c), 'city'); say(e.v && e.v.length <= 60, 'place');
   say(real(e.s) && real(e.e) && e.s <= e.e, 'dates'); say(PICS.includes(e.pic), 'picture'); say(/^0?1?2?3?4?$/.test(e.g) && e.g, 'ages'); say(/^https:\/\/[^\s"'<>]+$/.test(e.u), 'page'); say(real(e.checked), 'checked date');
   say(e.b && e.b.length <= 48, 'plain words missing or over 48 letters'); for (const k of ['cost', 'rain', 'pram', 'time']) say(!e[k] || e[k].length <= 26, k + ' too long');
-  say(!SHOWN.test([e.t, e.full, e.v, e.b, e.cost].join(' ')), 'an alcohol word (data/dry.mjs)'); say(!e.late || e.late.every(d => d >= 0 && d <= 6), 'late days'); return p;
+  say(!SHOWN.test([e.t, e.full, e.v, e.b, e.cost].join(' ')), 'an alcohol word (data/dry.mjs)'); for (const x of unrated([e.t, e.full, e.v, e.b, e.cost, e.time])) p.push('against the age rating: ' + x); say(!e.late || e.late.every(d => d >= 0 && d <= 6), 'late days'); return p;
 }
 
 // Brisbane: the council's calendar feed gives one row for each time an event runs. We keep public events for families, art and festivals, one per name and place.
@@ -44,6 +44,8 @@ export function brisbane(rows, now = today) {
     if (real(s) && real(end) && end > s && (r.allDay || stop === '00:00' || (gap(s, end) === 1 && +stop.slice(0, 2) < 6))) end = before(end);
     if (!full || full.length > 140 || !real(s) || !real(end) || end < now || gap(now, s) > 120 || r.canceled || r.reservationFull) continue;
     if (ABOUT.test([full, type, clean(r.location || ''), clean(r.description || '')].join(' '))) continue; // nothing about wine, beer or other alcohol
+    // The long description is never shown, but it tells what the event is really about
+    if (unrated([full, type, clean(r.description || '')].join(' ')).some(x => !/^medical/.test(x)) || unrated(full).length) continue;
     if (/cancel|postpone|sold out|fully booked|booked out/i.test([full, field(r, 'bookings'), field(r, 'status')].join(' '))) continue;
     if (!/famil|\bkid|child|\barts?\b|creativ|exhib|festival|light|cultur|music|market/i.test(type) || !/^https:\/\//.test(u)) continue;
     const g0 = ageGroups(age, box), kids = g0 ? /[01]/.test(g0) && (!g0.includes('4') || /famil|\bkid|child/i.test(field(r, 'primary event type') + ' ' + full)) : /famil|\bkid|child|baby|toddler/i.test(type + ' ' + full), g = g0 || (kids ? '012' : '34');
