@@ -25,6 +25,7 @@ export function watch(old, res, want, today) {
 }
 // Why something must go, or '' if it may stay. `S` = { watch, read }, x = { us: pages, checked, marks }
 export function why(x, S, today, event = false) {
+  x = { ...x, us: x.us.filter(u => !u.startsWith('https://maps.apple.com/')) }; if (!x.us.length && !x.checked) return ''; // a search in Maps is always live, and the link check skips it
   const last = [x.checked || '', ...(x.checked ? [] : x.us.map(u => S.read[u] || ''))].sort().pop(), ws = x.us.map(u => S.watch[u]);
   for (const w of ws) for (const m of x.marks || []) { const q = w?.miss?.[m]; if (q && m[0] !== '~' && q.n >= 2 && !(last > q.since)) return `${m} is no longer on the page`; }
   const open = w => w && gap(w.ok, today) <= 3;
