@@ -1,0 +1,2 @@
+// Links the app's own screens use. They sit in pages.json with the rest, so a moved page can be put right in an app people already have.
+export const LINKS = { bom: 'https://www.bom.gov.au/', metservice: 'https://www.metservice.com/warnings/home', weather: 'https://open-meteo.com/', fdr: 'https://www.rfs.nsw.gov.au/fdr', air: 'https://www.airquality.nsw.gov.au/', beach: 'https://www.beachwatch.nsw.gov.au/', rfs: 'https://www.rfs.nsw.gov.au/', cc: 'https://creativecommons.org/licenses/by/4.0/', council: 'https://www.data.qld.gov.au/dataset/brisbane-city-council-events' };
