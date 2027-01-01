@@ -12,7 +12,14 @@ export function okPages(j, base) {
   const place = L => L && typeof L === 'object' && Object.entries(L).every(([k, x]) => x && (ONE[k] ? ONE[k](x) : ['season', 'say', 'cheap', 'suburb', 'fresh'].includes(k) && all(x, bit)));
   try {
     return !!j && j.v === 1 && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(j.made) && Object.keys(base.links).every(k => web(j.links[k]))
-      && Object.keys(base.local).every(c => place(j.local[c]) && !!j.local[c].glow === !!base.local[c].glow && !!j.local[c].swim === !!base.local[c].swim)
+      && Object.keys(base.local).every(c => place(j.local[c]) && !!j.local[c].glow === !!base.local[c].glow)
       && Object.keys(base.visit).every(c => all(j.visit[c], ask, 6) && ['help', 'air', 'pay'].every(k => j.visit[c].some(x => x.k.startsWith(k))) && j.visit[c].some(x => /^help/.test(x.k) && x.rows.some(r => r[2])));
   } catch { return false; }
+}
+// An answer with its facts taken off: the question and the official page stay
+export function bare(x) { const { after, until, ...y } = x; return { ...y, s: 'See the official page.', rows: [] }; }
+// The last stop, on the phone. Facts read over 100 days ago go. If the phone has had no new pages for 35 days, the limit is 35
+export function agePages(j, today) {
+  const gap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5), max = gap(j.made.slice(0, 10), today) > 35 ? 35 : 100, late = x => !!x.checked && gap(x.checked, today) > max;
+  return { ...j, visit: Object.fromEntries(Object.entries(j.visit).map(([c, l]) => [c, l.map(x => late(x) && !/^help/.test(x.k) ? bare(x) : x)])), local: Object.fromEntries(Object.entries(j.local).map(([c, L]) => [c, Object.fromEntries(Object.entries(L).map(([k, x]) => [k, Array.isArray(x) ? x.filter(y => !late(y)) : !late(x) ? x : k === 'glow' ? { rows: [], links: [] } : null]).filter(([, x]) => x))])) };
 }

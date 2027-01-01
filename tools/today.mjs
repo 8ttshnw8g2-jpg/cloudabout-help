@@ -1,7 +1,7 @@
 // Makes data/today.json for the Local tab: seven days of weather for each city, Sydney beach water, fire danger, and the list of daily tips from data/tips.mjs. Free, no keys.
 // Weather: Open-Meteo.com, CC BY 4.0, free for apps with no ads or subscriptions. Beach water: NSW Beachwatch, Creative Commons Attribution. Fire danger: © State of New South Wales (NSW Rural Fire Service), CC BY 4.0.
 import { readFileSync as read, writeFileSync as write, existsSync } from 'node:fs';
-import { TIPS } from '../data/tips.mjs'; import { gone } from './pages.mjs'; import { wet } from '../data/dry.mjs';
+import { TIPS } from '../data/tips.mjs'; import { gone, known } from './pages.mjs'; import { marks, why } from '../data/fresh.mjs'; import { wet } from '../data/dry.mjs';
 export const PLACES = { Sydney: [-33.87, 151.21], Melbourne: [-37.81, 144.96], Brisbane: [-27.47, 153.03], Adelaide: [-34.93, 138.6], Perth: [-31.95, 115.86], Canberra: [-35.28, 149.13], Hobart: [-42.88, 147.33], Auckland: [-36.85, 174.76], Wellington: [-41.29, 174.78], Christchurch: [-43.53, 172.64], Queenstown: [-45.03, 168.66], Dunedin: [-45.87, 170.5] };
 const KNOWN = ['Bondi Beach', 'Coogee Beach', 'Manly', 'Bronte Beach', 'Balmoral', 'Cronulla', 'Dee Why', 'Palm Beach'], day = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(d);
 const inside = (x, a, b) => typeof x === 'number' && x >= a && x <= b;
@@ -26,8 +26,8 @@ export function fire(xml, today) {
   return /^(Yes|No)$/i.test(ban || '') && /^(NO RATING|MODERATE|HIGH|EXTREME|CATASTROPHIC)$/.test(level) ? { d: today, ban: /yes/i.test(ban), level: level[0] + level.slice(1).toLowerCase() } : null;
 }
 
-// A tip whose page is gone is left out. A city always keeps at least ten, so there is still a new one each day
-export const tipsLeft = bad => Object.fromEntries(Object.entries(TIPS).map(([c, l]) => { const k = l.filter(x => !bad.includes(x.u) && !wet(x).length); return [c, k.length >= Math.min(10, l.length) ? k : l]; }));
+// A tip whose page is gone, changed or not read for too long is left out. With few left in a city, the app uses the tips for the whole country more often
+export const tipsLeft = (bad, S = known(), today = new Date().toISOString().slice(0, 10)) => Object.fromEntries(Object.entries(TIPS).map(([c, l]) => [c, l.filter(x => !bad.includes(x.u) && !wet(x).length && !why({ us: [x.u], checked: x.checked, marks: marks(x.b) }, S, today))]));
 if (import.meta.main) {
   const get = async (u, kind) => { for (let i = 0; ; i++) try { const r = await fetch(u, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw Error('answered ' + r.status); return kind ? await r.text() : await r.json(); } catch (x) { if (i > 1) throw x; await new Promise(d => setTimeout(d, 2000)); } };
   const file = (process.argv.find(a => a.startsWith('--out=')) || '--out=data/today.json').slice(6), old = existsSync(file) ? JSON.parse(read(file, 'utf8')) : { sky: {} }, now = new Date(), P = Object.values(PLACES), out = { v: 1, made: now.toISOString(), sky: old.sky, swim: null, fire: null, tips: tipsLeft(gone()) };

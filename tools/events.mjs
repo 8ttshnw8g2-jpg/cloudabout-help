@@ -1,7 +1,7 @@
 // Makes the event list the app reads. `npm run events` = hand-checked events only. `npm run events -- --brisbane` also reads Brisbane City Council's open data (CC BY 4.0, refreshed daily).
 // Nothing else is collected by machine: the museums' and city guides' terms don't clearly allow it. See SOURCES.md.
 import { readFileSync as read, writeFileSync as write, existsSync, mkdirSync } from 'node:fs';
-import { giveArt } from '../data/art.mjs'; import { gone } from './pages.mjs'; import { ABOUT, SHOWN } from '../data/dry.mjs';
+import { giveArt } from '../data/art.mjs'; import { gone, known, eventMarks } from './pages.mjs'; import { why } from '../data/fresh.mjs'; import { ABOUT, SHOWN } from '../data/dry.mjs';
 const args = process.argv.slice(2), opt = n => (args.find(a => a.startsWith(`--${n}=`)) || '').slice(n.length + 3);
 export const CITIES = ['Sydney', 'Melbourne', 'Brisbane', 'Adelaide', 'Perth', 'Canberra', 'Hobart', 'Auckland', 'Wellington', 'Christchurch', 'Queenstown', 'Dunedin'];
 export const PICS = ['calendar', 'cloud', 'dino', 'frame', 'moon', 'picnic', 'star', 'tent', 'ticket', 'tulip'];
@@ -83,12 +83,12 @@ if (import.meta.main) {
     } catch (x) { notes.push(`Brisbane could not be read (${x.message}). Kept the last list.`); council = oldB; }
   } else council = oldB;
   council = trim(council, hand);
-  const dead = opt('hand') ? [] : gone(), events = [...hand.filter(e => e.e >= today && !dead.includes(e.u)), ...council.filter(e => !ids.has(e.id))];
+  const dead = opt('hand') ? [] : gone(), S = known(), held = [], fresh = e => { const r = opt('hand') ? '' : why({ us: [e.u], checked: e.checked, marks: eventMarks(e.e, e) }, S, today, true); if (r) held.push(`- ${e.t} (${e.c}): ${r}: ${e.u}`); return !r; }, events = [...hand.filter(e => e.e >= today && !dead.includes(e.u) && fresh(e)), ...council.filter(e => !ids.has(e.id))];
   const had = Object.fromEntries(old.events.map(e => [e.id, e.art])), ART = JSON.parse(read(new URL('../data/art.json', import.meta.url), 'utf8'));
   giveArt(events.map(e => (e.art = had[e.id] || '', e)), ART); const bare = events.filter(e => !ART.own.includes(e.id) && !e.by); if (bare.length) notes.push(`No drawing of their own yet (a spare one is used): ${bare.map(e => e.id).join(', ')}.`);
   write(file, `{"v":1,"updated":"${today}","events":[\n${events.map(e => JSON.stringify(e)).join(',\n')}\n]}\n`);
-  // The phone warns after 14 days and hides after 30. So: starts or ends within two weeks = every week, the rest = every second week
-  const close = d => gap(today, d) >= 0 && gap(today, d) <= 14, stale = hand.filter(e => e.e >= today && gap(e.checked, today) >= (close(e.s) || close(e.e) || (e.days || []).some(close) ? 6 : 8)), low = CITIES.map(c => [c, events.filter(e => e.c === c).length]).filter(([, n]) => n < 5);
-  const report = [`Event list made ${today}: ${events.length} events (${events.length - council.length} checked by hand, ${council.length} from Brisbane City Council).`, ...notes, ...low.map(([c, n]) => `${c} is running low: ${n} events.`), ...(stale.length ? ['', 'Read these pages again and update data/hand.mjs:', ...stale.map(e => `- ${e.t} (${e.c}, last read ${e.checked}): ${e.u}`)] : ['No hand-checked event needs reading again yet.'])].join('\n');
+  // An event comes out after 14 days without a read, or 21 if the nightly check still finds its dates on the page (data/fresh.mjs). So: close ones, and ones only a reader can check = every week, the rest = every second week
+  const close = d => gap(today, d) >= 0 && gap(today, d) <= 14, stale = hand.filter(e => e.e >= today && gap(e.checked, today) >= (close(e.s) || close(e.e) || (e.days || []).some(close) || !(S.watch[e.u]?.seen || []).length ? 6 : 8)), low = CITIES.map(c => [c, events.filter(e => e.c === c).length]).filter(([, n]) => n < 5);
+  const report = [`Event list made ${today}: ${events.length} events (${events.length - council.length} checked by hand, ${council.length} from Brisbane City Council).`, ...notes, ...low.map(([c, n]) => `${c} is running low: ${n} events.`), ...(stale.length ? ['', 'Read these pages again and update data/hand.mjs:', ...stale.map(e => `- ${e.t} (${e.c}, last read ${e.checked}): ${e.u}`)] : ['No hand-checked event needs reading again yet.']), ...(held.length ? ['', 'Taken out of the app until read again:', ...held] : [])].join('\n');
   if (opt('report')) write(opt('report'), report + '\n'); console.log(report);
 }
